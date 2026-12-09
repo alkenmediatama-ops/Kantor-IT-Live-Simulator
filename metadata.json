@@ -1,0 +1,6 @@
+{
+  "name": "Kantor Agent: Simulasi Karier 3D",
+  "description": "Simulasi kantor 3D interaktif tempat pemain bekerja sebagai Project Manager, absen masuk dan pulang, menyelesaikan tugas lewat mini-game puzzle 3x3, mengirim hasil ke rekan tim, dan meraih penghasilan harian.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

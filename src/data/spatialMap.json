@@ -1,0 +1,329 @@
+{
+  "room_dimensions": {
+    "grid_width": 18,
+    "grid_depth": 15.2,
+    "camera_angle": "Fixed isometric 3/4 cutaway looking from bottom-front (+X, +Y, +Z), low FOV 28"
+  },
+  "zones": [
+    {
+      "zone_id": "Zone_A_QA",
+      "assigned_characters": ["Bimo Santoso", "Naya Putri"],
+      "assets": [
+        {
+          "asset_name": "qa_desk_wall_1",
+          "grid_x": 1.35,
+          "grid_y": 10.95,
+          "rotation_deg": 90,
+          "has_collider": true,
+          "spawn_waypoint": { "x": 2.95, "y": 10.95 }
+        },
+        {
+          "asset_name": "qa_chair_wall_1",
+          "grid_x": 2.01,
+          "grid_y": 10.95,
+          "rotation_deg": 90,
+          "has_collider": true,
+          "spawn_waypoint": { "x": 2.01, "y": 10.95 }
+        },
+        {
+          "asset_name": "qa_desk_wall_2",
+          "grid_x": 1.35,
+          "grid_y": 8.45,
+          "rotation_deg": 90,
+          "has_collider": true,
+          "spawn_waypoint": { "x": 2.95, "y": 8.45 }
+        },
+        {
+          "asset_name": "qa_chair_wall_2",
+          "grid_x": 2.01,
+          "grid_y": 8.45,
+          "rotation_deg": 90,
+          "has_collider": true,
+          "spawn_waypoint": { "x": 2.01, "y": 8.45 }
+        },
+        {
+          "asset_name": "wall_corkboard",
+          "grid_x": 0.06,
+          "grid_y": 10.95,
+          "rotation_deg": 90,
+          "has_collider": false
+        },
+        {
+          "asset_name": "wall_floating_shelf",
+          "grid_x": 0.18,
+          "grid_y": 8.45,
+          "rotation_deg": 0,
+          "has_collider": false
+        },
+        {
+          "asset_name": "wall_clock_blue",
+          "grid_x": 0.06,
+          "grid_y": 6.7,
+          "rotation_deg": 90,
+          "has_collider": false
+        }
+      ]
+    },
+    {
+      "zone_id": "Zone_A_Dev",
+      "assigned_characters": ["Arga Pratama", "Alya Maharani"],
+      "assets": [
+        {
+          "asset_name": "center_island_blue_divider",
+          "grid_x": 5.65,
+          "grid_y": 9.7,
+          "rotation_deg": 0,
+          "has_collider": true
+        },
+        {
+          "asset_name": "dev_desk_island_nw",
+          "grid_x": 5.0,
+          "grid_y": 8.5,
+          "rotation_deg": -90,
+          "has_collider": true,
+          "spawn_waypoint": { "x": 4.34, "y": 8.5 }
+        },
+        {
+          "asset_name": "dev_desk_island_sw",
+          "grid_x": 5.0,
+          "grid_y": 10.9,
+          "rotation_deg": -90,
+          "has_collider": true,
+          "spawn_waypoint": { "x": 4.34, "y": 10.9 }
+        },
+        {
+          "asset_name": "dev_desk_island_ne",
+          "grid_x": 6.3,
+          "grid_y": 8.5,
+          "rotation_deg": 90,
+          "has_collider": true,
+          "spawn_waypoint": { "x": 7.95, "y": 8.5 }
+        },
+        {
+          "asset_name": "dev_chair_island_ne",
+          "grid_x": 6.96,
+          "grid_y": 8.5,
+          "rotation_deg": 90,
+          "has_collider": true,
+          "spawn_waypoint": { "x": 6.96, "y": 8.5 }
+        },
+        {
+          "asset_name": "dev_desk_island_se",
+          "grid_x": 6.3,
+          "grid_y": 10.9,
+          "rotation_deg": 90,
+          "has_collider": true,
+          "spawn_waypoint": { "x": 7.95, "y": 10.9 }
+        },
+        {
+          "asset_name": "dev_chair_island_se",
+          "grid_x": 6.96,
+          "grid_y": 10.9,
+          "rotation_deg": 90,
+          "has_collider": true,
+          "spawn_waypoint": { "x": 6.96, "y": 10.9 }
+        }
+      ]
+    },
+    {
+      "zone_id": "Zone_B_PM_BA",
+      "assigned_characters": ["Kevin Wijaya", "Clara Wijaya"],
+      "assets": [
+        {
+          "asset_name": "collab_round_table",
+          "grid_x": 5.8,
+          "grid_y": 3.1,
+          "rotation_deg": 0,
+          "has_collider": true,
+          "spawn_waypoint": { "x": 3.75, "y": 1.85 }
+        },
+        {
+          "asset_name": "collab_chair_nw",
+          "grid_x": 4.78,
+          "grid_y": 2.08,
+          "rotation_deg": -135,
+          "has_collider": true,
+          "spawn_waypoint": { "x": 4.78, "y": 2.08 }
+        },
+        {
+          "asset_name": "collab_chair_ne",
+          "grid_x": 6.82,
+          "grid_y": 2.08,
+          "rotation_deg": 135,
+          "has_collider": true
+        },
+        {
+          "asset_name": "collab_chair_sw",
+          "grid_x": 4.78,
+          "grid_y": 4.12,
+          "rotation_deg": -45,
+          "has_collider": true
+        },
+        {
+          "asset_name": "collab_chair_se",
+          "grid_x": 6.82,
+          "grid_y": 4.12,
+          "rotation_deg": 45,
+          "has_collider": true
+        },
+        {
+          "asset_name": "glass_flowchart_partition",
+          "grid_x": 3.3,
+          "grid_y": 5.75,
+          "rotation_deg": 0,
+          "has_collider": true,
+          "spawn_waypoint": { "x": 3.5, "y": 4.9 }
+        },
+        {
+          "asset_name": "wall_whiteboard_left_arch",
+          "grid_x": 0.06,
+          "grid_y": 3.3,
+          "rotation_deg": 90,
+          "has_collider": false
+        },
+        {
+          "asset_name": "wall_whiteboard_back_process",
+          "grid_x": 5.5,
+          "grid_y": 0.06,
+          "rotation_deg": 0,
+          "has_collider": false
+        },
+        {
+          "asset_name": "wall_kanban_board",
+          "grid_x": 8.95,
+          "grid_y": 0.06,
+          "rotation_deg": 0,
+          "has_collider": false
+        }
+      ]
+    },
+    {
+      "zone_id": "Zone_C_IT_Support",
+      "assigned_characters": ["Dimas Saputra", "Sinta Maharani"],
+      "assets": [
+        {
+          "asset_name": "it_support_counter",
+          "grid_x": 14.3,
+          "grid_y": 10.0,
+          "rotation_deg": 0,
+          "has_collider": true,
+          "spawn_waypoint": { "x": 13.65, "y": 8.35 }
+        },
+        {
+          "asset_name": "it_support_chair_1",
+          "grid_x": 14.85,
+          "grid_y": 9.34,
+          "rotation_deg": 180,
+          "has_collider": true,
+          "spawn_waypoint": { "x": 14.85, "y": 9.34 }
+        }
+      ]
+    },
+    {
+      "zone_id": "Zone_D_Network",
+      "assigned_characters": ["Dika Ramadhan", "Rani Kusuma"],
+      "assets": [
+        {
+          "asset_name": "server_rack_1",
+          "grid_x": 14.4,
+          "grid_y": 1.5,
+          "rotation_deg": 0,
+          "has_collider": true,
+          "spawn_waypoint": { "x": 13.55, "y": 3.5 }
+        },
+        {
+          "asset_name": "server_rack_2",
+          "grid_x": 16.6,
+          "grid_y": 1.7,
+          "rotation_deg": 0,
+          "has_collider": true,
+          "spawn_waypoint": { "x": 16.4, "y": 3.45 }
+        },
+        {
+          "asset_name": "wall_clipboard",
+          "grid_x": 11.96,
+          "grid_y": 5.8,
+          "rotation_deg": 90,
+          "has_collider": false
+        },
+        {
+          "asset_name": "cable_coil_wall",
+          "grid_x": 11.96,
+          "grid_y": 4.7,
+          "rotation_deg": 90,
+          "has_collider": false
+        },
+        {
+          "asset_name": "cable_coil_rack_top",
+          "grid_x": 14.4,
+          "grid_y": 1.5,
+          "rotation_deg": 0,
+          "has_collider": false
+        },
+        {
+          "asset_name": "cable_coil_floor",
+          "grid_x": 14.65,
+          "grid_y": 4.9,
+          "rotation_deg": 0,
+          "has_collider": true
+        }
+      ]
+    },
+    {
+      "zone_id": "Zone_E_Lounge",
+      "assigned_characters": [],
+      "assets": [
+        {
+          "asset_name": "lounge_beanbag_blue",
+          "grid_x": 8.25,
+          "grid_y": 13.0,
+          "rotation_deg": 22,
+          "has_collider": true
+        },
+        {
+          "asset_name": "lounge_coffee_table",
+          "grid_x": 9.4,
+          "grid_y": 13.0,
+          "rotation_deg": 0,
+          "has_collider": true,
+          "spawn_waypoint": { "x": 9.4, "y": 11.95 }
+        },
+        {
+          "asset_name": "lounge_beanbag_yellow",
+          "grid_x": 10.6,
+          "grid_y": 12.85,
+          "rotation_deg": -26,
+          "has_collider": true
+        },
+        {
+          "asset_name": "plant_far_left",
+          "grid_x": 1.0,
+          "grid_y": 13.2,
+          "rotation_deg": 0,
+          "has_collider": true
+        },
+        {
+          "asset_name": "plant_between_zone_a_b",
+          "grid_x": 0.95,
+          "grid_y": 6.25,
+          "rotation_deg": 23,
+          "has_collider": true
+        },
+        {
+          "asset_name": "plant_top_corner",
+          "grid_x": 1.2,
+          "grid_y": 1.2,
+          "rotation_deg": 52,
+          "has_collider": true
+        },
+        {
+          "asset_name": "plant_bottom_center",
+          "grid_x": 9.05,
+          "grid_y": 14.1,
+          "rotation_deg": 69,
+          "has_collider": true
+        }
+      ]
+    }
+  ]
+}
