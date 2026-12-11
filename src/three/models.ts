@@ -4132,10 +4132,10 @@ export function createOfficeEnvironment(
   execChair.rotation.y = Math.PI / 2;
   execPmSuiteGroup.add(execChair);
   tier3PropColliders.push({
-    minX: exChairX - 0.32,
-    maxX: exChairX + 0.32,
-    minZ: exChairZ - 0.32,
-    maxZ: exChairZ + 0.32,
+    minX: exChairX - 0.16,
+    maxX: exChairX + 0.16,
+    minZ: exChairZ - 0.16,
+    maxZ: exChairZ + 0.16,
   });
 
   // Executive Corner Plant

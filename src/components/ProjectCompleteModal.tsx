@@ -162,11 +162,19 @@ export const ProjectCompleteModal: React.FC<ProjectCompleteModalProps> = ({
           </div>
           <div className="flex items-center justify-between">
             <span className="text-slate-400">Reputasi Studio</span>
-            <span className="font-mono-tabular font-semibold text-sky-300">
+            <span
+              className={`font-mono-tabular font-semibold ${
+                completion.reputationDelta < 0
+                  ? 'text-rose-400'
+                  : 'text-sky-300'
+              }`}
+            >
               {completion.newReputation}%{' '}
               {completion.reputationDelta > 0
                 ? `(+${completion.reputationDelta}%)`
-                : ''}
+                : completion.reputationDelta < 0
+                  ? `(${completion.reputationDelta}%)`
+                  : ''}
             </span>
           </div>
           <div className="pt-2.5 border-t border-slate-800 space-y-1.5">

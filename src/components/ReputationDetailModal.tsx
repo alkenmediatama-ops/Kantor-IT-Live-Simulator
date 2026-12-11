@@ -121,13 +121,13 @@ export const ReputationDetailModal: React.FC<ReputationDetailModalProps> = ({
             </span>
           </div>
           <div className="flex items-center justify-between gap-2">
-            <span className="text-slate-400">Akumulasi Penalti Pulang Awal</span>
+            <span className="text-slate-400">Perubahan Reputasi Bersih</span>
             <span
               className={`font-mono-tabular font-semibold ${
                 totalDelta < 0 ? 'text-rose-400' : 'text-emerald-400'
               }`}
             >
-              {totalDelta < 0 ? `${totalDelta}%` : '0%'}
+              {totalDelta > 0 ? `+${totalDelta}%` : `${totalDelta}%`}
             </span>
           </div>
           <div className="flex items-center justify-between gap-2">
@@ -139,27 +139,24 @@ export const ReputationDetailModal: React.FC<ReputationDetailModalProps> = ({
             </span>
           </div>
           <div className="flex items-center justify-between gap-2">
-            <span className="text-slate-400">Proyeksi Akhir Hari Ini</span>
+            <span className="text-slate-400">Status Pulang Pukul 17:00</span>
             <span
               className={`font-semibold text-right ${
                 allCompleted
                   ? 'text-emerald-400'
                   : isOvertime
                     ? 'text-sky-300'
-                    : 'text-amber-300'
+                    : 'text-emerald-300'
               }`}
             >
-              {allCompleted
-                ? 'Aman (±0% penalti)'
-                : isOvertime
-                  ? 'Lembur aktif (aman dari -10%)'
-                  : 'Tuntaskan / lembur di 17:00'}
+              {isOvertime
+                ? 'Lembur aktif (progres dipercepat)'
+                : 'Aman (0% penalti pulang tepat waktu)'}
             </span>
           </div>
           <div className="pt-2.5 border-t border-slate-800 flex items-center justify-between gap-2">
-            <span className="font-bold text-slate-100">Rumus Reputasi Akhir</span>
+            <span className="font-bold text-slate-100">Reputasi Studio Saat Ini</span>
             <span className="font-mono-tabular font-extrabold text-sky-300">
-              100% {totalDelta < 0 ? `- ${Math.abs(totalDelta)}%` : '+ 0%'} ={' '}
               {reputation}%
             </span>
           </div>
@@ -177,22 +174,24 @@ export const ReputationDetailModal: React.FC<ReputationDetailModalProps> = ({
               className="text-emerald-400 shrink-0 mt-0.5"
             />
             <span>
-              Rilis proyek sesuai target hari kontrak: reputasi studio naik{' '}
-              <strong className="text-emerald-300">+2%</strong> (maks. 100%).
+              Rilis proyek sesuai deadline &amp; kualitas ≥ 50%: reputasi naik{' '}
+              <strong className="text-emerald-300">+2% s.d. +3%</strong> (maks. 100%).
             </span>
           </div>
           <div className="text-slate-300 flex items-start gap-2">
             <CheckCircle2 size={14} className="text-sky-400 shrink-0 mt-0.5" />
             <span>
-              Oper tugas PM ke tim atau pilih <strong>Lembur (17:00 – 21:00)</strong>:
-              reputasi aman (0% penalti) dan tim terus memproduksi proyek.
+              Pulang tepat waktu pukul 17:00 sebelum deadline: reputasi aman{' '}
+              <strong className="text-emerald-300">(0% penalti)</strong>, sisa tugas lanjut esok hari.
             </span>
           </div>
           <div className="text-slate-300 flex items-start gap-2">
             <ShieldAlert size={14} className="text-rose-400 shrink-0 mt-0.5" />
             <span>
-              Pulang pukul 17:00 saat masih ada tugas PM yang belum dioper ke tim:
-              reputasi turun <strong className="text-rose-400">-10%</strong>.
+              Penalti hanya berlaku jika melewati deadline proyek{' '}
+              <strong className="text-rose-400">-8%</strong>, kualitas produk &lt; 50%{' '}
+              <strong className="text-rose-400">-5%</strong>, atau terlambat masuk kantor &gt; 09:00 di Hari Kerja{' '}
+              <strong className="text-rose-400">-2%</strong>.
             </span>
           </div>
         </div>
@@ -229,7 +228,11 @@ export const ReputationDetailModal: React.FC<ReputationDetailModalProps> = ({
                         entry.delta < 0 ? 'text-rose-400' : 'text-emerald-400'
                       }`}
                     >
-                      {entry.delta < 0 ? `${entry.delta}%` : '±0%'}
+                      {entry.delta > 0
+                        ? `+${entry.delta}%`
+                        : entry.delta < 0
+                          ? `${entry.delta}%`
+                          : '±0%'}
                     </div>
                     <div className="text-[10px] text-slate-400">
                       Jadi {entry.resultingReputation}%

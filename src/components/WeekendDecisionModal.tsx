@@ -100,7 +100,7 @@ export const WeekendDecisionModal: React.FC<WeekendDecisionModalProps> = ({
               Proyek aktif: <strong>{activeProjectTitle}</strong>
               {pendingTasksCount > 0
                 ? ` · ${pendingTasksCount} tugas PM menunggu.`
-                : ' · Tim sedang libur akhir pekan.'}
+                : ' · PIC divisi aktif siap dipanggil saat Anda di kantor.'}
             </span>
           </div>
         )}
@@ -149,11 +149,11 @@ export const WeekendDecisionModal: React.FC<WeekendDecisionModalProps> = ({
               </div>
               <ul className="text-xs text-slate-300 space-y-1.5 leading-relaxed">
                 <li>
-                  • Kantor buka untuk lembur solo{' '}
+                  • Kantor buka untuk lembur{' '}
                   <strong className="text-slate-100">09:00 – 17:00</strong>.
                 </li>
-                <li className="text-slate-400">
-                  • Rekan NPC tetap libur di rumah (meja kosong).
+                <li className="text-sky-300">
+                  • Hanya PIC divisi tahap aktif yang hadir lembur di meja (+Rp 50rb tunjangan Kas Kantor); divisi lain tetap libur.
                 </li>
                 <li className="text-amber-300 font-semibold flex items-start gap-1">
                   <Wallet size={13} className="shrink-0 mt-0.5" />

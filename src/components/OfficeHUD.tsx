@@ -598,7 +598,7 @@ export const OfficeHUD: React.FC<OfficeHUDProps> = React.memo(({
                     ? '· Lingkungan'
                     : activeScene === 'PUBLIC_SPACE'
                       ? '· Taman'
-                      : `/ ${isOvertime ? '21:00 Lembur' : isWeekendOvertime ? '17:00 Solo' : '17:00'}`}
+                      : `/ ${isOvertime ? '21:00 Lembur' : isWeekendOvertime ? '17:00 Akhir Pekan' : '17:00'}`}
               </span>
               <button
                 type="button"
@@ -1336,57 +1336,85 @@ export const OfficeHUD: React.FC<OfficeHUDProps> = React.memo(({
                     })()}
 
                     {/* Stage Status & Motivate NPC Hint */}
-                    <div className="space-y-0.5 text-[9.5px] min-[960px]:text-[11px]">
-                      <div
-                        className={`truncate font-medium ${
-                          (canRemoteWorkAtHome &&
-                            (cal.isWeekend || isWeekendOvertime || !isHomeDaytime) &&
-                            (activeProject.stage === 'DESIGNER_WORK' ||
-                              activeProject.stage === 'DEV_WORK' ||
-                              activeProject.stage === 'QA_WORK')) ||
-                          (activeScene === 'OFFICE' &&
-                            (cal.isWeekend || isWeekendOvertime) &&
-                            activeProject.stage !== 'PM_TASKS' &&
-                            activeProject.stage !== 'PM_MID_SPRINT' &&
-                            activeProject.stage !== 'COMPLETED')
-                            ? 'text-amber-300 font-semibold'
-                            : 'text-slate-300'
-                        }`}
-                      >
-                        {canRemoteWorkAtHome &&
-                        (activeProject.stage === 'DESIGNER_WORK' ||
-                          activeProject.stage === 'DEV_WORK' ||
-                          activeProject.stage === 'QA_WORK')
-                          ? cal.isWeekend || isWeekendOvertime
+                    {(() => {
+                      const isTeamStage =
+                        activeProject.stage === 'DESIGNER_WORK' ||
+                        activeProject.stage === 'DEV_WORK' ||
+                        activeProject.stage === 'QA_WORK';
+                      const isWeekendNow = cal.isWeekend || isWeekendOvertime;
+                      const isOfficeWeekendPicActive =
+                        activeScene === 'OFFICE' && isWeekendNow && isTeamStage;
+                      const isOfficeWeekendDaytime =
+                        minutesFromMidnight >= 540 && minutesFromMidnight < 1020;
+                      const picStageName =
+                        activeProject.stage === 'DESIGNER_WORK'
+                          ? 'UI/UX'
+                          : activeProject.stage === 'DEV_WORK'
+                            ? 'Dev'
+                            : 'QA';
+
+                      const highlightAmber =
+                        (canRemoteWorkAtHome &&
+                          (isWeekendNow || !isHomeDaytime) &&
+                          isTeamStage) ||
+                        (activeScene === 'OFFICE' &&
+                          isWeekendNow &&
+                          activeProject.stage !== 'PM_TASKS' &&
+                          activeProject.stage !== 'PM_MID_SPRINT' &&
+                          activeProject.stage !== 'COMPLETED');
+
+                      const statusText =
+                        canRemoteWorkAtHome && isTeamStage
+                          ? isWeekendNow
                             ? 'Akhir Pekan: Tim NPC Libur (Lanjut Senin 09:00)'
                             : isHomeDaytime
                               ? `Remote Home Office (${Math.round(activeProject.stageProgress)}%) · Progres Tim Siang (09:00–17:00)`
                               : 'Malam Hari: Progres Tim Dijeda (Lanjut 09:00)'
-                          : activeScene === 'OFFICE' &&
-                              (cal.isWeekend || isWeekendOvertime) &&
-                              activeProject.stage !== 'PM_TASKS' &&
-                              activeProject.stage !== 'PM_MID_SPRINT' &&
-                              activeProject.stage !== 'COMPLETED'
-                            ? 'Tim NPC Libur Akhir Pekan (Lanjut Senin 09:00)'
-                            : activeProject.stage === 'DESIGNER_WORK'
-                              ? `UI/UX (${uiuxIds.length} Aktif • ${calcStageSpeedMult(uiuxIds).toFixed(1)}x) · ${Math.round(activeProject.stageWorkloadDone).toLocaleString('id-ID')}/${activeProject.workloadPerStage.toLocaleString('id-ID')} Poin`
-                              : activeProject.stage === 'DEV_WORK'
-                                ? `Dev (${devIds.length} Aktif • ${calcStageSpeedMult(devIds).toFixed(1)}x) · ${Math.round(activeProject.stageWorkloadDone).toLocaleString('id-ID')}/${activeProject.workloadPerStage.toLocaleString('id-ID')} Poin`
-                                : activeProject.stage === 'QA_WORK'
-                                  ? `QA (${qaIds.length} Aktif • ${calcStageSpeedMult(qaIds).toFixed(1)}x) · ${Math.round(activeProject.stageWorkloadDone).toLocaleString('id-ID')}/${activeProject.workloadPerStage.toLocaleString('id-ID')} Poin`
-                                  : getPipelineStageLabel(activeProject.stage)}
-                      </div>
+                          : isOfficeWeekendPicActive
+                            ? `Lembur Akhir Pekan: PIC ${picStageName} Hadir${
+                                isOfficeWeekendDaytime
+                                  ? ` · ${Math.round(activeProject.stageWorkloadDone).toLocaleString('id-ID')}/${activeProject.workloadPerStage.toLocaleString('id-ID')} Poin`
+                                  : ' (Mulai 09:00)'
+                              }`
+                            : activeScene === 'OFFICE' &&
+                                isWeekendNow &&
+                                activeProject.stage !== 'PM_TASKS' &&
+                                activeProject.stage !== 'PM_MID_SPRINT' &&
+                                activeProject.stage !== 'COMPLETED'
+                              ? 'Tim NPC Libur Akhir Pekan (Lanjut Senin 09:00)'
+                              : activeProject.stage === 'DESIGNER_WORK'
+                                ? `UI/UX (${uiuxIds.length} Aktif • ${calcStageSpeedMult(uiuxIds).toFixed(1)}x) · ${Math.round(activeProject.stageWorkloadDone).toLocaleString('id-ID')}/${activeProject.workloadPerStage.toLocaleString('id-ID')} Poin`
+                                : activeProject.stage === 'DEV_WORK'
+                                  ? `Dev (${devIds.length} Aktif • ${calcStageSpeedMult(devIds).toFixed(1)}x) · ${Math.round(activeProject.stageWorkloadDone).toLocaleString('id-ID')}/${activeProject.workloadPerStage.toLocaleString('id-ID')} Poin`
+                                  : activeProject.stage === 'QA_WORK'
+                                    ? `QA (${qaIds.length} Aktif • ${calcStageSpeedMult(qaIds).toFixed(1)}x) · ${Math.round(activeProject.stageWorkloadDone).toLocaleString('id-ID')}/${activeProject.workloadPerStage.toLocaleString('id-ID')} Poin`
+                                    : getPipelineStageLabel(activeProject.stage);
 
-                      {activeScene === 'OFFICE' &&
-                        !(cal.isWeekend || isWeekendOvertime) &&
-                        (activeProject.stage === 'DESIGNER_WORK' ||
-                          activeProject.stage === 'DEV_WORK' ||
-                          activeProject.stage === 'QA_WORK') && (
-                          <div className="text-amber-300 font-semibold truncate">
-                            Klik NPC: Beri Semangat (+{NPC_MOTIVATE_PROGRESS_POINTS} Poin, -{NPC_MOTIVATE_ENERGY_COST}% Energi · jeda {NPC_MOTIVATE_COOLDOWN_SEC} dtk)
+                      const canMotivateHere =
+                        activeScene === 'OFFICE' &&
+                        isTeamStage &&
+                        (!isWeekendNow || isOfficeWeekendDaytime);
+
+                      return (
+                        <div className="space-y-0.5 text-[9.5px] min-[960px]:text-[11px]">
+                          <div
+                            className={`truncate font-medium ${
+                              highlightAmber
+                                ? 'text-amber-300 font-semibold'
+                                : 'text-slate-300'
+                            }`}
+                          >
+                            {statusText}
                           </div>
-                        )}
-                    </div>
+
+                          {canMotivateHere && (
+                            <div className="text-amber-300 font-semibold truncate">
+                              Klik NPC: Beri Semangat (+{NPC_MOTIVATE_PROGRESS_POINTS} Poin, -{NPC_MOTIVATE_ENERGY_COST}% Energi · jeda {NPC_MOTIVATE_COOLDOWN_SEC} dtk)
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </div>
                 </div>
               );

@@ -104,8 +104,8 @@ export const OvertimeDecisionModal: React.FC<OvertimeDecisionModalProps> = ({
                   pulang.
                 </li>
                 {hasPendingPmTasks ? (
-                  <li className="text-rose-400 font-medium">
-                    • Catatan: Masih ada tugas PM tertunda (-10% Reputasi).
+                  <li className="text-emerald-400 font-medium">
+                    • Aman: Sisa tugas PM dapat dilanjutkan esok hari tanpa penalti Reputasi (selama masih dalam batas deadline).
                   </li>
                 ) : (
                   <li className="text-emerald-400">

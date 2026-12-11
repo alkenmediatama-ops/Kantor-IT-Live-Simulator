@@ -236,6 +236,8 @@ export class OfficeSceneManager {
 
   private ambientOfficeActive = false;
   private isWeekendSolo = false;
+  private weekendOnCallKey = '';
+  private weekendOnCallSet = new Set<string>();
   private ambientNpcs: {
     id: string;
     rig: CharacterRig;
@@ -1167,7 +1169,8 @@ export class OfficeSceneManager {
         (!item.minTier || this.currentTier >= item.minTier) &&
         (!item.maxTier || this.currentTier <= item.maxTier) &&
         (!this.isWeekendSolo ||
-          (item.type !== 'coworker' && item.type !== 'npc'))
+          (item.type !== 'npc' &&
+            (item.type !== 'coworker' || this.weekendOnCallSet.has(item.id))))
     );
     const anyHits = this.raycaster.intersectObjects(
       activeInteractables.map((i) => i.mesh),
@@ -1231,7 +1234,8 @@ export class OfficeSceneManager {
         (!item.minTier || this.currentTier >= item.minTier) &&
         (!item.maxTier || this.currentTier <= item.maxTier) &&
         (!this.isWeekendSolo ||
-          (item.type !== 'coworker' && item.type !== 'npc'))
+          (item.type !== 'npc' &&
+            (item.type !== 'coworker' || this.weekendOnCallSet.has(item.id))))
     );
 
     // 1. Prioritize direct raycast against exact NPC character meshes so multi-worker roles target ONLY the clicked NPC
@@ -1360,7 +1364,18 @@ export class OfficeSceneManager {
       return;
     }
     const targetVec = new THREE.Vector3(...interactPos);
-    const dist = this.playerPos.distanceTo(targetVec);
+    const dist =
+      deskKind === 'exec'
+        ? Math.min(
+            this.playerPos.distanceTo(targetVec),
+            Math.hypot(
+              this.playerPos.x -
+                THREE.MathUtils.clamp(this.playerPos.x, 14.85, 17.1),
+              this.playerPos.z -
+                THREE.MathUtils.clamp(this.playerPos.z, 8.5, 11.1)
+            )
+          )
+        : this.playerPos.distanceTo(targetVec);
     if (dist < 1.2) {
       this.sitAtPmDesk(deskKind);
       onArrived?.();
@@ -1402,7 +1417,18 @@ export class OfficeSceneManager {
     const deskKind: 'hub' | 'exec' =
       found.id === 'exec_pm_desk' ? 'exec' : 'hub';
 
-    const dist = this.playerPos.distanceTo(found.interactPos);
+    const dist =
+      found.id === 'exec_pm_desk'
+        ? Math.min(
+            this.playerPos.distanceTo(found.interactPos),
+            Math.hypot(
+              this.playerPos.x -
+                THREE.MathUtils.clamp(this.playerPos.x, 14.85, 17.1),
+              this.playerPos.z -
+                THREE.MathUtils.clamp(this.playerPos.z, 8.5, 11.1)
+            )
+          )
+        : this.playerPos.distanceTo(found.interactPos);
     if (dist < 1.2) {
       if (found.type === 'pm_desk') {
         this.sitAtPmDesk(deskKind);
@@ -1622,7 +1648,8 @@ export class OfficeSceneManager {
         interactPos,
       });
 
-      rig.group.visible = !this.isWeekendSolo;
+      rig.group.visible =
+        !this.isWeekendSolo || this.weekendOnCallSet.has(member.id);
       if (animateNewEntrants) {
         const startPos = new THREE.Vector3(...ENTRANCE_POSITION);
         rig.group.position.copy(startPos);
@@ -2079,17 +2106,21 @@ export class OfficeSceneManager {
     this.ambientOfficeActive = active && !this.isWeekendSolo;
   }
 
-  public setWeekendSoloMode(solo: boolean) {
-    if (this.isWeekendSolo === solo) return;
+  public setWeekendSoloMode(solo: boolean, onCallNpcIds: string[] = []) {
+    const nextKey = solo ? onCallNpcIds.join(',') : '';
+    if (this.isWeekendSolo === solo && this.weekendOnCallKey === nextKey) return;
+    const enteringSolo = !this.isWeekendSolo && solo;
     this.isWeekendSolo = solo;
-    if (solo) {
+    this.weekendOnCallKey = nextKey;
+    this.weekendOnCallSet = new Set(solo ? onCallNpcIds : []);
+    if (enteringSolo) {
       this.cancelAllRelays();
       this.ambientOfficeActive = false;
       this.serverAmbientSprite.visible = false;
       this.itAmbientSprite.visible = false;
     }
-    this.coworkerRigs.forEach((rig) => {
-      rig.group.visible = !solo;
+    this.coworkerRigs.forEach((rig, id) => {
+      rig.group.visible = !solo || this.weekendOnCallSet.has(id);
     });
     for (const npc of this.ambientNpcs) {
       npc.rig.group.visible = !solo;
@@ -3123,11 +3154,20 @@ export class OfficeSceneManager {
       if (item.maxTier && this.currentTier > item.maxTier) continue;
       if (
         this.isWeekendSolo &&
-        (item.type === 'coworker' || item.type === 'npc')
+        (item.type === 'npc' ||
+          (item.type === 'coworker' && !this.weekendOnCallSet.has(item.id)))
       ) {
         continue;
       }
-      const d = this.playerPos.distanceTo(item.interactPos);
+      const d =
+        item.id === 'exec_pm_desk'
+          ? Math.hypot(
+              this.playerPos.x -
+                THREE.MathUtils.clamp(this.playerPos.x, 14.85, 17.1),
+              this.playerPos.z -
+                THREE.MathUtils.clamp(this.playerPos.z, 8.5, 11.1)
+            )
+          : this.playerPos.distanceTo(item.interactPos);
       if (d < bestDist) {
         bestDist = d;
         nearest = {
@@ -3136,9 +3176,7 @@ export class OfficeSceneManager {
           label: item.label,
           actionHint:
             item.type === 'pm_desk'
-              ? item.id === 'exec_pm_desk'
-                ? 'Duduk di Meja Eksekutif PM'
-                : 'Duduk di Meja PM'
+              ? 'Duduk di Meja PM'
               : item.type === 'meeting_room'
                 ? 'Briefing Tim (+10% Kecepatan Tim, -10% Energi)'
                 : item.type === 'server_room'

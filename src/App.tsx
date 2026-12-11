@@ -69,6 +69,8 @@ import {
   JOGGING_PERFECT_STRESS_RELIEF,
   LATE_ARRIVAL_REP_PENALTY,
   LOW_HUNGER_THRESHOLD,
+  LOW_QUALITY_REP_PENALTY,
+  MISSED_DEADLINE_REP_PENALTY,
   NPC_BASE_WORKLOAD_PER_SEC,
   NPC_MOTIVATE_COOLDOWN_SEC,
   NPC_MOTIVATE_ENERGY_COST,
@@ -109,6 +111,7 @@ import {
   WALK_COMMUTE_MIN,
   WARTEG_CATALOG,
   WARUNG_CATALOG,
+  WEEKEND_PIC_ALLOWANCE_RP,
   WORKSTATION_SLOTS,
 } from './data/officeData';
 import { HomeSceneManager } from './three/HomeSceneManager';
@@ -459,6 +462,43 @@ function getWorkingNpcsForStage(
   }
 }
 
+function getWeekendOnCallNpcsForStage(
+  stage: PipelineStage | undefined,
+  hiredStaff: HiredStaffMember[]
+): string[] {
+  switch (stage) {
+    case 'PM_TO_DESIGNER':
+    case 'DESIGNER_WORK':
+    case 'DESIGNER_TO_PM':
+      return getWorkingNpcsForStage('DESIGNER_WORK', hiredStaff);
+    case 'DESIGNER_TO_DEV':
+      return [
+        ...getWorkingNpcsForStage('DESIGNER_WORK', hiredStaff),
+        ...getWorkingNpcsForStage('DEV_WORK', hiredStaff),
+      ];
+    case 'PM_TO_DEV':
+    case 'DEV_WORK':
+      return getWorkingNpcsForStage('DEV_WORK', hiredStaff);
+    case 'DEV_TO_QA':
+      return [
+        ...getWorkingNpcsForStage('DEV_WORK', hiredStaff),
+        ...getWorkingNpcsForStage('QA_WORK', hiredStaff),
+      ];
+    case 'QA_WORK':
+    case 'QA_TO_PM':
+      return getWorkingNpcsForStage('QA_WORK', hiredStaff);
+    default:
+      return [];
+  }
+}
+
+function getWeekendPicStageName(stage: PipelineStage | undefined): 'UI/UX' | 'Dev' | 'QA' | null {
+  if (stage === 'DESIGNER_WORK') return 'UI/UX';
+  if (stage === 'DEV_WORK') return 'Dev';
+  if (stage === 'QA_WORK') return 'QA';
+  return null;
+}
+
 export default function App() {
   const canvasMountRef = useRef<HTMLDivElement | null>(null);
   const sceneManagerRef = useRef<OfficeSceneManager | null>(null);
@@ -619,6 +659,7 @@ export default function App() {
   const fatigueCooldownRef = useRef(0);
   const shouldAnimateNewHireRef = useRef(false);
   const relayTransitionLockRef = useRef<string | null>(null);
+  const weekendAllowancePaidKeyRef = useRef<string | null>(null);
   const npcBoostCooldownsRef = useRef<Record<string, number>>({});
   const homeSpawnPointRef = useRef<'bed' | 'door'>('bed');
   const neighborhoodSpawnPointRef = useRef<'porch' | 'bus_stop' | 'public'>('porch');
@@ -911,13 +952,17 @@ export default function App() {
 
       const daysTaken = Math.max(1, dayNumber - proj.startDay + 1);
       const onDeadline = daysTaken <= proj.deadlineDays;
-      const baseRepDelta = onDeadline
-        ? qualityPct >= 85
-          ? 3
-          : 2
-        : qualityPct < 60
-          ? -2
-          : 0;
+      const isLowQuality = qualityPct < 50;
+      let baseRepDelta = 0;
+      if (!onDeadline) {
+        baseRepDelta -= MISSED_DEADLINE_REP_PENALTY;
+      }
+      if (isLowQuality) {
+        baseRepDelta -= LOW_QUALITY_REP_PENALTY;
+      }
+      if (onDeadline && !isLowQuality) {
+        baseRepDelta = qualityPct >= 85 ? 3 : 2;
+      }
       const boostedRepDelta =
         hasNetworking && baseRepDelta > 0
           ? Math.round(baseRepDelta * 1.25)
@@ -932,6 +977,38 @@ export default function App() {
       setOfficeBalance(newOfficeBalance);
       if (actualRepDelta !== 0) {
         setReputation(newReputation);
+        setReputationLogs((prev) => [
+          ...prev,
+          {
+            dayNumber,
+            tasksCompleted: tasks.filter((t) => t.status === 'completed').length,
+            totalTasks: tasks.length,
+            delta: actualRepDelta,
+            reason: !onDeadline && isLowQuality
+              ? `Proyek "${proj.title}" terlambat deadline (${daysTaken}/${proj.deadlineDays} hr) & kualitas ${qualityPct}% < 50%`
+              : !onDeadline
+                ? `Proyek "${proj.title}" terlambat dari deadline (${daysTaken}/${proj.deadlineDays} hr)`
+                : isLowQuality
+                  ? `Kualitas produk "${proj.title}" rendah (${qualityPct}% < 50%)`
+                  : `Rilis tepat waktu "${proj.title}" (Kualitas ${qualityPct}%)`,
+            resultingReputation: newReputation,
+          },
+        ]);
+      }
+      if (!onDeadline) {
+        pushToast(
+          'Proyek Terlambat dari Deadline! Reputasi -8%',
+          `${proj.title} (${daysTaken}/${proj.deadlineDays} hari)${
+            isLowQuality ? ' · Kualitas < 50% (-5%)' : ''
+          }`,
+          'warning'
+        );
+      } else if (isLowQuality) {
+        pushToast(
+          'Kualitas Produk Rendah! Reputasi -5%',
+          `${proj.title} · Kualitas ${qualityPct}% (< 50%)`,
+          'warning'
+        );
       }
       if (qualityPct >= 95) {
         setAchievedPerfectQuality(true);
@@ -1007,7 +1084,9 @@ export default function App() {
       hasNetworking,
       officeBalance,
       officeTier,
+      pushToast,
       reputation,
+      tasks,
     ]
   );
 
@@ -1028,15 +1107,9 @@ export default function App() {
       const cal = getCalendarInfo(dayNumber);
       const completedTasks = tasks.filter((t) => t.status === 'completed');
       const completedCount = completedTasks.length;
-      const hasPendingPmTasks =
-        tasks.length > 0 && completedCount < tasks.length;
 
-      const reputationChange =
-        !cal.isWeekend && leftEarly && hasPendingPmTasks ? -10 : 0;
-      const newReputation = Math.max(0, reputation + reputationChange);
-      if (reputationChange !== 0) {
-        setReputation(newReputation);
-      }
+      const reputationChange = 0;
+      const newReputation = reputation;
 
       // Friday Weekly Summary (Jumat 17:00 - project-based earnings only, zero fixed salary deduction)
       let weeklyReport: WeeklySummaryReport | null = null;
@@ -1070,14 +1143,12 @@ export default function App() {
           delta: reputationChange,
           reason:
             cal.isWeekend
-              ? 'Lembur akhir pekan solo (reputasi aman)'
-              : leftEarly && hasPendingPmTasks
-                ? 'Pulang pukul 17:00 saat tugas PM belum dioper ke tim'
-                : wasOvertime
-                  ? 'Lembur hingga 21:00 menjaga progres proyek (reputasi aman)'
-                  : activeProject
-                    ? `Shift selesai · Proyek "${activeProject.title}" berlanjut`
-                    : `${contractsCompletedToday} proyek tuntas hari ini (reputasi terjaga)`,
+              ? 'Lembur akhir pekan (reputasi aman)'
+              : wasOvertime
+                ? 'Lembur hingga 21:00 menjaga progres proyek (reputasi aman)'
+                : activeProject
+                  ? `Pulang tepat waktu 17:00 · Proyek "${activeProject.title}" lanjut esok hari`
+                  : `${contractsCompletedToday} proyek tuntas hari ini (reputasi terjaga)`,
           resultingReputation: newReputation,
         },
       ]);
@@ -1430,7 +1501,13 @@ export default function App() {
   // Instant +25 workload points boost strictly targeting the single clicked NPC (-5% PM Energy, 4s individual cooldown)
   const handleBoostWorkingNpc = useCallback(
     (workerId: string) => {
-      if (!activeProject || isWeekendMode) return;
+      if (!activeProject || activeScene !== 'OFFICE') return;
+      if (
+        isWeekendMode &&
+        (minutesFromMidnight < 540 || minutesFromMidnight >= 1020)
+      ) {
+        return;
+      }
       const workingIds = getWorkingNpcsForStage(activeProject.stage, hiredStaff);
       if (!workingIds.includes(workerId)) return;
 
@@ -1641,9 +1718,11 @@ export default function App() {
     },
     [
       activeProject,
+      activeScene,
       energy,
       hiredStaff,
       isWeekendMode,
+      minutesFromMidnight,
       motivateEnergyCost,
       pushToast,
       showBanner,
@@ -1948,19 +2027,13 @@ export default function App() {
 
       if (target.type === 'pm_desk') {
         audioSynth.playUiSelect();
+        const isExecDesk = officeTier >= 3 || target.id === 'exec_pm_desk';
+        sceneManagerRef.current?.sitAtPmDesk(isExecDesk ? 'exec' : 'hub');
         if (!activeProject) {
           setScreen('PROJECT_SELECT');
           return;
         }
-        const hasPending = tasks.some((t) => t.status === 'pending');
-        if (hasPending) {
-          setIsTasksDrawerOpen(true);
-        } else {
-          const isExecDesk = officeTier >= 3 || target.id === 'exec_pm_desk';
-          showBanner(
-            `Duduk di ${isExecDesk ? 'Meja Eksekutif PM' : 'Meja Kerja PM'}. ${getPipelineStageLabel(activeProject.stage)}.`
-          );
-        }
+        setIsTasksDrawerOpen(true);
         return;
       }
 
@@ -2064,20 +2137,32 @@ export default function App() {
       }
 
       if (target.type === 'coworker') {
-        if (isWeekendMode) {
-          showBanner('Tim NPC Libur Akhir Pekan (Lanjut Senin 09:00).');
-          return;
-        }
         const coreCw = COWORKERS[target.id as CoworkerId];
         const hiredCw = hiredStaff.find((m) => m.id === target.id);
         if (!coreCw && !hiredCw) return;
 
-        if (
-          activeProject &&
-          getWorkingNpcsForStage(activeProject.stage, hiredStaff).includes(
+        const isActiveStageWorker =
+          Boolean(activeProject) &&
+          getWorkingNpcsForStage(activeProject?.stage, hiredStaff).includes(
             target.id
-          )
-        ) {
+          );
+
+        if (isWeekendMode && !isActiveStageWorker) {
+          showBanner('Divisi ini sedang libur akhir pekan (Lanjut Senin 09:00).');
+          return;
+        }
+
+        if (isActiveStageWorker) {
+          if (
+            isWeekendMode &&
+            (minutesFromMidnight < 540 || minutesFromMidnight >= 1020)
+          ) {
+            audioSynth.playUiSelect();
+            showBanner(
+              'PIC Lembur Akhir Pekan standby di meja dan mulai bekerja pukul 09:00–17:00.'
+            );
+            return;
+          }
           handleBoostWorkingNpc(target.id);
           return;
         }
@@ -2248,7 +2333,8 @@ export default function App() {
       cfg.screen !== 'TITLE_MENU' &&
         (getCalendarInfo(cfg.dayNumber).isWeekend ||
           cfg.isWeekendOvertime ||
-          cfg.screen === 'WEEKEND_DECISION')
+          cfg.screen === 'WEEKEND_DECISION'),
+      getWeekendOnCallNpcsForStage(cfg.activeProject?.stage, cfg.hiredStaff)
     );
     officeMgr.updateTimeOfDay(cfg.minutesFromMidnight, cfg.isOvertime);
     officeMgr.setMode(cfg.screen === 'TITLE_MENU' ? 'title' : 'playing');
@@ -2264,9 +2350,14 @@ export default function App() {
           const latestCfg = latestMountConfigRef.current;
           const latestProj = latestCfg.activeProject;
           const arrivalIsWeekend = getCalendarInfo(latestCfg.dayNumber).isWeekend;
+          const picStage = getWeekendPicStageName(latestProj?.stage);
           if (!latestProj) {
             showBanner(
               'Sudah duduk di Meja PM. Klik Meja PM atau Papan Tulis di dinding untuk mengambil proyek baru.'
+            );
+          } else if (arrivalIsWeekend && picStage) {
+            showBanner(
+              `Lembur Akhir Pekan: PIC ${picStage} Hadir untuk proyek "${latestProj.title}"!`
             );
           } else if (
             arrivalIsWeekend &&
@@ -2359,10 +2450,13 @@ export default function App() {
         !isExitingToDoor
     );
     mgr.setWeekendSoloMode(
-      screen !== 'TITLE_MENU' && (isWeekendMode || screen === 'WEEKEND_DECISION')
+      screen !== 'TITLE_MENU' && (isWeekendMode || screen === 'WEEKEND_DECISION'),
+      getWeekendOnCallNpcsForStage(activeProject?.stage, hiredStaff)
     );
   }, [
+    activeProject?.stage,
     activeScene,
+    hiredStaff,
     isExitingToDoor,
     isOverlayBlockingWorld,
     isSleepingFade,
@@ -2487,9 +2581,24 @@ export default function App() {
 
     mgr.setPmDeskPendingHighlight(hasPendingPmTasks && screen === 'PLAYING');
 
+    const isWeekendDaytime =
+      minutesFromMidnight >= 540 && minutesFromMidnight < 1020;
+    const isWeekendTeamStage =
+      activeProject?.stage === 'DESIGNER_WORK' ||
+      activeProject?.stage === 'DEV_WORK' ||
+      activeProject?.stage === 'QA_WORK';
+    const showTeamProgress =
+      isPlayingOrModal &&
+      Boolean(activeProject) &&
+      (!isWeekendMode || (isWeekendTeamStage && isWeekendDaytime));
+
     if (screen === 'PLAYING' && hasPendingPmTasks) {
       mgr.updateObjectiveBeacon('pm_desk');
-    } else if (screen === 'PLAYING' && activeProject && !isWeekendMode) {
+    } else if (
+      screen === 'PLAYING' &&
+      activeProject &&
+      (!isWeekendMode || (isWeekendTeamStage && isWeekendDaytime))
+    ) {
       const workNpcs = getWorkingNpcsForStage(activeProject.stage, hiredStaff);
       mgr.updateObjectiveBeacon(
         workNpcs.length > 0 ? 'coworker' : 'none',
@@ -2499,7 +2608,7 @@ export default function App() {
       mgr.updateObjectiveBeacon('none');
     }
 
-    if (isPlayingOrModal && activeProject && !isWeekendMode) {
+    if (showTeamProgress && activeProject) {
       const stageNpcs = getWorkingNpcsForStage(activeProject.stage, hiredStaff);
       const tierDef = getOfficeTierDef(officeTier);
       const tierMult =
@@ -2507,25 +2616,32 @@ export default function App() {
         tierDef.speedBonusRatio +
         (hasTeamBriefingBuff ? TEAM_BRIEFING_SPEED_BONUS : 0);
       const stageSpeedMult = stageNpcs.length * tierMult;
+      const picStageName = getWeekendPicStageName(activeProject.stage);
 
       if (activeProject.stage === 'DESIGNER_WORK') {
         mgr.setActiveWorkingNpcs(
           stageNpcs,
-          `UI/UX (${stageNpcs.length} Aktif • ${stageSpeedMult.toFixed(1)}x Speed)`,
+          isWeekendMode && picStageName
+            ? `Lembur Akhir Pekan: PIC ${picStageName} Hadir`
+            : `UI/UX (${stageNpcs.length} Aktif • ${stageSpeedMult.toFixed(1)}x Speed)`,
           activeProject.stageProgress,
           '#f472b6'
         );
       } else if (activeProject.stage === 'DEV_WORK') {
         mgr.setActiveWorkingNpcs(
           stageNpcs,
-          `Dev (${stageNpcs.length} Aktif • ${stageSpeedMult.toFixed(1)}x Speed)`,
+          isWeekendMode && picStageName
+            ? `Lembur Akhir Pekan: PIC ${picStageName} Hadir`
+            : `Dev (${stageNpcs.length} Aktif • ${stageSpeedMult.toFixed(1)}x Speed)`,
           activeProject.stageProgress,
           '#38bdf8'
         );
       } else if (activeProject.stage === 'QA_WORK') {
         mgr.setActiveWorkingNpcs(
           stageNpcs,
-          `QA (${stageNpcs.length} Aktif • ${stageSpeedMult.toFixed(1)}x Speed)`,
+          isWeekendMode && picStageName
+            ? `Lembur Akhir Pekan: PIC ${picStageName} Hadir`
+            : `QA (${stageNpcs.length} Aktif • ${stageSpeedMult.toFixed(1)}x Speed)`,
           activeProject.stageProgress,
           '#10b981'
         );
@@ -2541,9 +2657,58 @@ export default function App() {
     hasTeamBriefingBuff,
     hiredStaff,
     isWeekendMode,
+    minutesFromMidnight,
     officeTier,
     screen,
     tasks,
+  ]);
+
+  // Deduct Rp 50.000 weekend overtime allowance from Kas Kantor once when an active PIC division arrives at OFFICE (09:00-17:00)
+  useEffect(() => {
+    if (
+      activeScene !== 'OFFICE' ||
+      screen !== 'PLAYING' ||
+      !isWeekendMode ||
+      !activeProject
+    ) {
+      return;
+    }
+    const picStageName = getWeekendPicStageName(activeProject.stage);
+    if (!picStageName) return;
+    if (minutesFromMidnight < 540 || minutesFromMidnight >= 1020) return;
+
+    const shiftKey = `${dayNumber}:${activeProject.contractId}:${activeProject.stage}`;
+    if (weekendAllowancePaidKeyRef.current === shiftKey) return;
+    weekendAllowancePaidKeyRef.current = shiftKey;
+
+    setOfficeBalance((prev) => prev - WEEKEND_PIC_ALLOWANCE_RP);
+    const picIds = getWorkingNpcsForStage(activeProject.stage, hiredStaff);
+    if (picIds[0]) {
+      sceneManagerRef.current?.triggerNpcCheer(picIds[0]);
+      sceneManagerRef.current?.spawnStatPopup(
+        picIds[0],
+        'PIC Lembur Hadir!',
+        '#fbbf24'
+      );
+    }
+    pushToast(
+      `Lembur Akhir Pekan: PIC ${picStageName} Hadir`,
+      `Tunjangan lembur PIC -${formatRupiah(WEEKEND_PIC_ALLOWANCE_RP)} dari Kas Kantor`,
+      'coffee'
+    );
+    showBanner(
+      `Lembur Akhir Pekan: PIC ${picStageName} Hadir membantu progres proyek! (Kas Kantor -${formatRupiah(WEEKEND_PIC_ALLOWANCE_RP)})`
+    );
+  }, [
+    activeProject,
+    activeScene,
+    dayNumber,
+    hiredStaff,
+    isWeekendMode,
+    minutesFromMidnight,
+    pushToast,
+    screen,
+    showBanner,
   ]);
 
   const isHomeDaytimeNow =
@@ -2637,31 +2802,33 @@ export default function App() {
   const activeProjectStage = activeProject?.stage;
   const activeProjectContractId = activeProject?.contractId;
 
-  // Automated NPC Work Progress & Relay Loop (Runs in OFFICE weekdays AND in HOME Tier 2+ during daytime 09:00–17:00)
+  // Automated NPC Work Progress & Relay Loop (Weekdays in OFFICE/HOME Tier 2+, plus Weekend On-Call PIC when PM is at OFFICE during 09:00–17:00)
   useEffect(() => {
-    const isOfficeWork = activeScene === 'OFFICE' && !isWeekendMode;
+    const isTeamStageNow =
+      activeProjectStage === 'DESIGNER_WORK' ||
+      activeProjectStage === 'DEV_WORK' ||
+      activeProjectStage === 'QA_WORK';
+    const isOfficeWeekdayWork = activeScene === 'OFFICE' && !isWeekendMode;
+    const isOfficeWeekendPicWork =
+      activeScene === 'OFFICE' && isWeekendMode && isTeamStageNow;
     const isHomeRemoteWork =
       activeScene === 'HOME' && homeTier >= 2 && !isWeekendMode;
     if (
-      (!isOfficeWork && !isHomeRemoteWork) ||
+      (!isOfficeWeekdayWork && !isOfficeWeekendPicWork && !isHomeRemoteWork) ||
       screen !== 'PLAYING' ||
       isClockPaused ||
       isOverlayBlockingWorld
     ) {
       return;
     }
-    if (
-      activeProjectStage !== 'DESIGNER_WORK' &&
-      activeProjectStage !== 'DEV_WORK' &&
-      activeProjectStage !== 'QA_WORK'
-    ) {
+    if (!isTeamStageNow) {
       return;
     }
 
     const limitMinutes = isOvertime ? OVERTIME_END_MINUTES : END_MINUTES;
 
     const tickInterval = window.setInterval(() => {
-      if (isHomeRemoteWork) {
+      if (isHomeRemoteWork || isOfficeWeekendPicWork) {
         if (
           minutesFromMidnightRef.current < 540 ||
           minutesFromMidnightRef.current >= 1020
@@ -3646,12 +3813,8 @@ export default function App() {
     if (recordEarlyLeaveReputation) {
       const cal = getCalendarInfo(dayNumber);
       const completedCount = tasks.filter((t) => t.status === 'completed').length;
-      const hasPendingPmTasks = tasks.length > 0 && completedCount < tasks.length;
-      const repDelta = !cal.isWeekend && hasPendingPmTasks ? -10 : 0;
-      const nextRep = Math.max(0, reputation + repDelta);
-      if (repDelta !== 0) {
-        setReputation(nextRep);
-      }
+      const repDelta = 0;
+      const nextRep = reputation;
       setReputationLogs((prev) => [
         ...prev,
         {
@@ -3659,12 +3822,9 @@ export default function App() {
           tasksCompleted: completedCount,
           totalTasks: tasks.length,
           delta: repDelta,
-          reason:
-            repDelta < 0
-              ? 'Pulang pukul 17:00 saat tugas PM belum dioper ke tim'
-              : activeProject
-                ? `Pulang tepat waktu · Proyek "${activeProject.title}" berlanjut`
-                : `${contractsCompletedToday} proyek tuntas hari ini (reputasi terjaga)`,
+          reason: activeProject
+            ? `Pulang tepat waktu 17:00 · Proyek "${activeProject.title}" lanjut esok hari`
+            : `${contractsCompletedToday} proyek tuntas hari ini (reputasi terjaga)`,
           resultingReputation: nextRep,
         },
       ]);
@@ -4018,16 +4178,22 @@ export default function App() {
       );
 
       const dev = COWORKERS[PIPELINE_RELAY_NPCS.dev];
+      const isOfficeWeekendPicPresent =
+        activeScene === 'OFFICE' && isWeekendMode;
       pushToast(
         'Check-In Sprint 50% Tuntas!',
         isWeekendMode
-          ? 'Persetujuan Sprint 2 diletakkan di Meja Dev · Tim NPC Libur Akhir Pekan'
+          ? isOfficeWeekendPicPresent
+            ? `Mengantar Sprint 2 ke PIC Dev (${dev.name.split(' ')[0]}) · Lembur Akhir Pekan`
+            : 'Persetujuan Sprint 2 diletakkan di Meja Dev · Tim NPC Libur Akhir Pekan'
           : `Mengantar persetujuan Sprint 2 ke ${dev.name.split(' ')[0]} (Programmer)`,
         'money'
       );
       showBanner(
         isWeekendMode
-          ? 'Check-In Sprint 50% selesai! Kevin menaruh dokumen Sprint 2 di meja Programmer.'
+          ? isOfficeWeekendPicPresent
+            ? `Check-In Sprint 50% selesai! Kevin mengantar Sprint 2 ke PIC Dev (${dev.name.split(' ')[0]}) yang hadir lembur.`
+            : 'Check-In Sprint 50% selesai! Kevin menaruh dokumen Sprint 2 di meja Programmer.'
           : `Check-In Sprint 50% selesai! Kevin berjalan mengantar dokumen Sprint 2 ke ${dev.name.split(' ')[0]} (Programmer).`
       );
 
@@ -4055,7 +4221,7 @@ export default function App() {
         PIPELINE_RELAY_NPCS.dev,
         () => {
           audioSynth.playClockIn();
-          if (!isWeekendMode) {
+          if (!isWeekendMode || isOfficeWeekendPicPresent) {
             sceneManagerRef.current?.spawnStatPopup(
               PIPELINE_RELAY_NPCS.dev,
               '+Kode',
@@ -4073,7 +4239,7 @@ export default function App() {
               : curr
           );
           showBanner(
-            isWeekendMode
+            isWeekendMode && !isOfficeWeekendPicPresent
               ? 'Dokumen Sprint 2 siap! Tim NPC Libur Akhir Pekan (Lanjut Senin 09:00).'
               : `${dev.name}: "${dev.receivedLine}"`
           );
@@ -4099,16 +4265,22 @@ export default function App() {
     );
 
     const designer = COWORKERS[PIPELINE_RELAY_NPCS.designer];
+    const isOfficeWeekendPicPresent =
+      activeScene === 'OFFICE' && isWeekendMode;
     pushToast(
       'Tahap PM Tuntas!',
       isWeekendMode
-        ? 'Blueprint diletakkan di Meja UI/UX · Tim NPC Libur Akhir Pekan'
+        ? isOfficeWeekendPicPresent
+          ? `Mengantar blueprint ke PIC UI/UX (${designer.name.split(' ')[0]}) · Lembur Akhir Pekan`
+          : 'Blueprint diletakkan di Meja UI/UX · Tim NPC Libur Akhir Pekan'
         : `Mengantar blueprint proyek ke ${designer.name.split(' ')[0]} (UI/UX)`,
       'money'
     );
     showBanner(
       isWeekendMode
-        ? 'Semua tugas PM selesai! Kevin menaruh blueprint di meja UI/UX.'
+        ? isOfficeWeekendPicPresent
+          ? `Semua tugas PM selesai! Kevin mengantar blueprint ke PIC UI/UX (${designer.name.split(' ')[0]}) yang hadir lembur.`
+          : 'Semua tugas PM selesai! Kevin menaruh blueprint di meja UI/UX.'
         : `Semua tugas PM selesai! Kevin berjalan mengantar blueprint ke ${designer.name.split(' ')[0]} (UI/UX).`
     );
 
@@ -4136,7 +4308,7 @@ export default function App() {
       PIPELINE_RELAY_NPCS.designer,
       () => {
         audioSynth.playClockIn();
-        if (!isWeekendMode) {
+        if (!isWeekendMode || isOfficeWeekendPicPresent) {
           sceneManagerRef.current?.spawnStatPopup(
             PIPELINE_RELAY_NPCS.designer,
             '+Desain',
@@ -4154,7 +4326,7 @@ export default function App() {
             : curr
         );
         showBanner(
-          isWeekendMode
+          isWeekendMode && !isOfficeWeekendPicPresent
             ? 'Blueprint siap! Tim NPC Libur Akhir Pekan (Lanjut Senin 09:00).'
             : `${designer.name}: "${designer.receivedLine}"`
         );
@@ -4381,6 +4553,7 @@ export default function App() {
     );
 
     relayTransitionLockRef.current = null;
+    weekendAllowancePaidKeyRef.current = null;
     fatigueCooldownRef.current = 0;
     shouldAnimateNewHireRef.current = false;
     npcBoostCooldownsRef.current = {};
@@ -4473,6 +4646,7 @@ export default function App() {
       // Ignore
     }
     relayTransitionLockRef.current = null;
+    weekendAllowancePaidKeyRef.current = null;
     fatigueCooldownRef.current = 0;
     shouldAnimateNewHireRef.current = false;
     npcBoostCooldownsRef.current = {};

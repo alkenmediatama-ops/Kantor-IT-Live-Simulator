@@ -146,10 +146,9 @@ export const CommuteModal: React.FC<CommuteModalProps> = ({
           <div className="mb-3.5 px-3 py-2.5 rounded-xl bg-amber-950/35 border border-amber-500/45 text-xs text-amber-200 flex items-start gap-2">
             <Moon size={15} className="text-amber-400 shrink-0 mt-0.5" />
             <span>
-              Hari ini Akhir Pekan! Jika berangkat, Anda masuk mode{' '}
+              Hari ini Akhir Pekan! Jika berangkat ke kantor, Anda masuk mode{' '}
               <strong className="text-amber-100">Lembur Akhir Pekan</strong>{' '}
-              (rekan NPC libur, upah tugas PM {OVERTIME_PAY_MULTIPLIER}× ke
-              Dompet Pribadi).
+              (hanya PIC divisi proyek aktif yang hadir jika ada tahap tim berjalan · Rp 50rb tunjangan Kas Kantor, upah tugas PM {OVERTIME_PAY_MULTIPLIER}× ke Dompet Pribadi).
             </span>
           </div>
         )}
